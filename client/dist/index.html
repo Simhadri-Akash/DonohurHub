@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <link rel="icon" type="image/svg+xml" href="/vite.svg" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="DonorHub - A secure and scalable donation management platform" />
+  <meta name="keywords" content="donation, charity, crowdfunding, fundraising, mern" />
+  <meta name="author" content="DonorHub Team" />
+
+  <!-- Open Graph / Facebook -->
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://donorhub.com/" />
+  <meta property="og:title" content="DonorHub - Secure Donation Management Platform" />
+  <meta property="og:description" content="Connect with causes that matter. Donate safely and track your impact." />
+  <meta property="og:image" content="/og-image.jpg" />
+
+  <!-- Twitter -->
+  <meta property="twitter:card" content="summary_large_image" />
+  <meta property="twitter:url" content="https://donorhub.com/" />
+  <meta property="twitter:title" content="DonorHub - Secure Donation Management Platform" />
+  <meta property="twitter:description" content="Connect with causes that matter. Donate safely and track your impact." />
+  <meta property="twitter:image" content="/twitter-image.jpg" />
+
+  <title>DonorHub - Secure Donation Management Platform</title>
+
+  <!-- Preconnect to external domains for performance -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
+  <!-- Google Fonts - Modern Sans-serif -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Poppins:wght@300;400;500;600;700&family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Custom Tailwind Config -->
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            'inter': ['Inter', 'sans-serif'],
+            'poppins': ['Poppins', 'sans-serif'],
+            'roboto': ['Roboto', 'sans-serif'],
+          },
+          colors: {
+            // Primary brand colors - BLUE
+            'primary': {
+              50: '#e8f0fe',
+              100: '#d2e3fc',
+              200: '#aecbfa',
+              300: '#90caf9',
+              400: '#64b5f6',
+              500: '#42a5f5',
+              600: '#1A73E8', // MAIN PRIMARY BLUE
+              700: '#1976d2',
+              800: '#1565c0',
+              900: '#0d47a1',
+            },
+            // Secondary/accent colors - ORANGE
+            'secondary': {
+              50: '#fff8e1',
+              100: '#ffecb3',
+              200: '#ffe082',
+              300: '#ffd54f',
+              400: '#ffca28',
+              500: '#FF9F1C', // MAIN SECONDARY/ORANGE
+              600: '#ffa726',
+              700: '#ff9800',
+              800: '#f57c00',
+              900: '#ef6c00',
+            },
+            // Background colors
+            'bg-pale-blue': '#f8fafc',
+            'bg-soft-blue': '#eff6ff',
+            'bg-white': '#ffffff',
+            // Text colors
+            'text-primary': '#1f2937', // Black/dark gray for headings
+            'text-secondary': '#6b7280', // Medium gray for body text
+            'text-light': '#9ca3af',
+          },
+          spacing: {
+            '18': '4.5rem',
+            '88': '22rem',
+            '128': '32rem',
+            '32': '8rem',
+          },
+          borderRadius: {
+            'pill': '9999px',
+            'soft': '16px',
+            'card': '20px',
+          },
+          boxShadow: {
+            'soft': '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)',
+            'soft-lg': '0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)',
+            'button': '0 2px 4px rgba(0, 0, 0, 0.1)',
+            'button-hover': '0 4px 12px rgba(0, 0, 0, 0.15)',
+          },
+          animation: {
+            'fade-in': 'fadeIn 0.6s ease-in-out',
+            'slide-up': 'slideUp 0.5s ease-out',
+            'slide-right': 'slideRight 1s ease-out infinite',
+            'bounce-gentle': 'bounceGentle 2s infinite',
+            'float': 'float 3s ease-in-out infinite',
+            'delay-1000': 'animationDelay 1s',
+            'delay-2000': 'animationDelay 2s',
+          },
+          keyframes: {
+            fadeIn: {
+              '0%': { opacity: '0', transform: 'translateY(10px)' },
+              '100%': { opacity: '1', transform: 'translateY(0)' },
+            },
+            slideUp: {
+              '0%': { opacity: '0', transform: 'translateY(20px)' },
+              '100%': { opacity: '1', transform: 'translateY(0)' },
+            },
+            bounceGentle: {
+              '0%, 100%': { transform: 'translateY(-5%)' },
+              '50%': { transform: 'translateY(0)' },
+            },
+            float: {
+              '0%, 100%': { transform: 'translateY(0px)' },
+              '50%': { transform: 'translateY(-10px)' },
+            },
+            slideRight: {
+              '0%': { transform: 'translateX(-100%)' },
+              '100%': { transform: 'translateX(100%)' },
+            },
+          },
+        },
+      },
+    }
+  </script>
+  <script type="module" crossorigin src="/assets/index-BC_1xV0P.js"></script>
+  <link rel="stylesheet" crossorigin href="/assets/index-z-TMeTun.css">
+</head>
+<body class="font-inter bg-white text-gray-900 antialiased">
+  <div id="root"></div>
+
+  <!-- Razorpay Script -->
+  <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+
+  <!-- Font Awesome for Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+  <!-- Structured Data for SEO -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    "name": "DonorHub",
+    "description": "A secure and scalable donation management platform",
+    "url": "https://donorhub.com",
+    "potentialAction": {
+      "@type": "SearchAction",
+      "target": "https://donorhub.com/search?q={search_term_string}",
+      "query-input": "required name=search_term_string"
+    }
+  }
+  </script>
+</body>
+</html>
