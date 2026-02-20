@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react'
-import Navbar from '../components/Navbar'
-import Footer from '../components/Footer'
 import CampaignCard from '../components/CampaignCard'
 import LoadingSpinner from '../components/LoadingSpinner'
+import mockCampaigns from '../mock/mockCampaigns'
+import api from '../services/api'
 
 const Campaigns = () => {
   const [campaigns, setCampaigns] = useState([])
@@ -57,18 +57,78 @@ const Campaigns = () => {
   ]
 
   useEffect(() => {
-    // Simulate API call
-    setTimeout(() => {
-      setCampaigns(mockCampaigns)
-      setLoading(false)
-    }, 1000)
+const fetchCampaigns = async () => {
+      try {
+        setLoading(true)
+
+        // Call backend API
+        const res = await api.get('/campaigns')
+
+        const apiCampaigns = res.data?.data?.campaigns || res.data?.data || []
+
+        if (apiCampaigns.length > 0) {
+          // Use real DB campaigns
+          setCampaigns(apiCampaigns)
+        } else {
+          // Fallback to mock data if DB is empty
+          console.warn('No campaigns in DB, using mock data.')
+          setCampaigns(mockCampaigns)
+        }
+      } catch (err) {
+        console.error('Failed to load campaigns from API, using mock data:', err)
+       setCampaigns(mockCampaigns)
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    fetchCampaigns()
   }, [])
 
   const categories = ['all', 'Education', 'Healthcare', 'Clean Water', 'Environment', 'Disaster Relief']
+    // Apply filters + sorting
+  let visibleCampaigns = [...campaigns]
+
+  // search by title/description/category
+  if (filters.search.trim()) {
+    const q = filters.search.toLowerCase()
+    visibleCampaigns = visibleCampaigns.filter(c =>
+      c.title.toLowerCase().includes(q) ||
+      c.description.toLowerCase().includes(q) ||
+      (c.category || '').toLowerCase().includes(q)
+    )
+  }
+
+  // category filter
+  if (filters.category !== 'all') {
+    visibleCampaigns = visibleCampaigns.filter(
+      c => (c.category || '').toLowerCase() === filters.category.toLowerCase()
+    )
+  }
+
+  // sort
+  visibleCampaigns.sort((a, b) => {
+    const getDate = (d) => (d ? new Date(d) : new Date(0))
+    const getProgress = (c) =>
+      c.targetAmount > 0 ? c.raisedAmount / c.targetAmount : 0
+
+    switch (filters.sortBy) {
+      case 'ending':
+        return getDate(a.endDate) - getDate(b.endDate)
+      case 'most-funded':
+        return getProgress(b) - getProgress(a)
+      case 'urgent':
+        const priority = { critical: 3, high: 2, medium: 1, low: 0 }
+        return (priority[b.urgency] || 0) - (priority[a.urgency] || 0)
+      case 'newest':
+      default:
+        return getDate(b.createdAt || b._id?.toString().slice(0, 8)) -
+               getDate(a.createdAt || a._id?.toString().slice(0, 8))
+    }
+  })
 
   return (
     <div className="min-h-screen bg-bg-soft-blue flex flex-col">
-      <Navbar />
 
       <main className="flex-1">
         <div className="container-custom py-12">
@@ -132,9 +192,9 @@ const Campaigns = () => {
             <div className="flex justify-center py-12">
               <LoadingSpinner size="lg" text="Loading campaigns..." />
             </div>
-          ) : campaigns.length > 0 ? (
+          ) : visibleCampaigns.length > 0 ? (
             <div className="grid-responsive">
-              {campaigns.map(campaign => (
+               {visibleCampaigns.map(campaign => (
                 <CampaignCard key={campaign._id} campaign={campaign} />
               ))}
             </div>
@@ -151,8 +211,6 @@ const Campaigns = () => {
           )}
         </div>
       </main>
-
-      <Footer />
     </div>
   )
 }

@@ -1,418 +1,277 @@
+// server/services/email.js
+// Clean, robust email service for DonorHub
+// - Uses nodemailer.createTransport correctly
+// - Exposes helper send* functions with full HTML templates
+// - Safe in development (Mailtrap-style defaults) and production
+
 const nodemailer = require('nodemailer');
 
-// Create a transporter object using SMTP transport
-const createTransporter = () => {
-  return nodemailer.createTransporter({
-    host: process.env.EMAIL_HOST || 'smtp.gmail.com',
-    port: process.env.EMAIL_PORT || 587,
-    secure: false, // true for 465, false for other ports
-    auth: {
-      user: process.env.EMAIL_USER,
-      pass: process.env.EMAIL_PASS
-    }
-  });
+const DEFAULT_FROM_NAME = process.env.EMAIL_FROM_NAME || 'DonorHub';
+const DEFAULT_FROM_EMAIL = process.env.EMAIL_USER || `no-reply@${process.env.CLIENT_URL?.replace(/^https?:\/\//, '') || 'donorhub.local'}`;
+
+// Build SMTP transporter using env vars (works with Mailtrap / SMTP providers)
+const createTransport = () => {
+  const host = process.env.EMAIL_HOST || 'smtp.mailtrap.io';
+  const port = parseInt(process.env.EMAIL_PORT, 10) || 2525;
+  const user = process.env.EMAIL_USER;
+  const pass = process.env.EMAIL_PASS;
+  const secure = port === 465; // secure true for port 465
+
+  const transportConfig = {
+    host,
+    port,
+    secure,
+    auth: user && pass ? { user, pass } : undefined,
+  };
+
+  // If no credentials and host is gmail default, warn developer
+  if ((!user || !pass) && host.includes('gmail')) {
+    console.warn('Warning: EMAIL_USER or EMAIL_PASS not set for Gmail SMTP.');
+  }
+
+  return nodemailer.createTransport(transportConfig);
 };
 
-// Send email function
-const sendEmail = async (options) => {
+// Verify transporter connection (useful on startup / error debugging)
+const verifyTransporter = async (transporter) => {
   try {
-    const transporter = createTransporter();
-
-    const mailOptions = {
-      from: `${process.env.EMAIL_FROM_NAME || 'DonorHub'} <${process.env.EMAIL_USER}>`,
-      to: options.to,
-      subject: options.subject,
-      html: options.html,
-      text: options.text
-    };
-
-    const info = await transporter.sendMail(mailOptions);
-    console.log('Email sent successfully:', info.messageId);
-    return true;
-  } catch (error) {
-    console.error('Error sending email:', error);
-    return false;
+    await transporter.verify();
+    return { ok: true };
+  } catch (err) {
+    console.error('Email transporter verify failed:', err);
+    return { ok: false, error: err };
   }
 };
 
-// Welcome email template
+// Generic sendEmail wrapper
+const sendEmail = async ({ to, subject, html, text, fromName, fromEmail }) => {
+  const transporter = createTransport();
+
+  // ensure from fields
+  const fromAddr = (fromEmail || process.env.EMAIL_USER || DEFAULT_FROM_EMAIL);
+  const from = `${fromName || DEFAULT_FROM_NAME} <${fromAddr}>`;
+
+  const mailOptions = {
+    from,
+    to,
+    subject,
+    text: text || '',
+    html: html || text || '',
+  };
+
+  try {
+    // attempt send
+    const info = await transporter.sendMail(mailOptions);
+    console.log(`Email sent: ${subject} -> ${to} (messageId: ${info.messageId})`);
+    return { ok: true, info };
+  } catch (err) {
+    console.error('Error sending email:', err);
+    // include transporter verify result to help debugging
+    const verify = await verifyTransporter(transporter).catch(() => ({}));
+    return { ok: false, error: err, verify };
+  }
+};
+
+// ---------------------------
+// Templates
+// ---------------------------
+
+const CLIENT_URL = process.env.CLIENT_URL || 'http://localhost:3000';
+
 const getWelcomeEmailTemplate = (firstName, verificationToken) => {
-  const verificationUrl = `${process.env.CLIENT_URL || 'http://localhost:3000'}/verify-email/${verificationToken}`;
+  const verificationUrl = `${CLIENT_URL}/verify-email/${verificationToken}`;
 
   return `
-    <!DOCTYPE html>
-    <html>
-    <head>
-      <meta charset="utf-8">
-      <meta name="viewport" content="width=device-width, initial-scale=1.0">
-      <title>Welcome to DonorHub</title>
-      <style>
-        body {
-          font-family: Arial, sans-serif;
-          line-height: 1.6;
-          color: #333;
-          max-width: 600px;
-          margin: 0 auto;
-          padding: 20px;
-        }
-        .header {
-          background: #4f46e5;
-          color: white;
-          padding: 30px;
-          text-align: center;
-          border-radius: 10px 10px 0 0;
-        }
-        .content {
-          background: #f9fafb;
-          padding: 30px;
-          border-radius: 0 0 10px 10px;
-        }
-        .button {
-          display: inline-block;
-          background: #4f46e5;
-          color: white;
-          padding: 12px 24px;
-          text-decoration: none;
-          border-radius: 6px;
-          margin: 20px 0;
-        }
-        .footer {
-          text-align: center;
-          margin-top: 30px;
-          color: #6b7280;
-          font-size: 14px;
-        }
-      </style>
-    </head>
-    <body>
+  <!doctype html>
+  <html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Welcome to DonorHub</title>
+    <style>
+      body { font-family: Arial, sans-serif; color: #333; margin: 0; padding: 0; background:#f6f8fa; }
+      .wrap { max-width: 600px; margin: 24px auto; background: #fff; border-radius: 8px; overflow: hidden; box-shadow: 0 6px 18px rgba(0,0,0,0.06); }
+      .header { background:#4f46e5; color:#fff; padding: 32px; text-align:center; }
+      .content { padding: 28px; }
+      .btn { display:inline-block; background:#4f46e5; color:#fff; padding:12px 18px; border-radius:6px; text-decoration:none; font-weight:600; }
+      .muted { color:#6b7280; font-size:14px; }
+      .footer { padding:16px 28px 36px; color:#6b7280; font-size:13px; text-align:center; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
       <div class="header">
-        <h1>Welcome to DonorHub!</h1>
+        <h1>Welcome to DonorHub</h1>
       </div>
       <div class="content">
-        <h2>Hi ${firstName},</h2>
-        <p>Thank you for joining DonorHub! Your account has been created successfully.</p>
-        <p>Please click the button below to verify your email address and activate your account:</p>
-        <a href="${verificationUrl}" class="button">Verify Email Address</a>
-        <p>If the button doesn't work, you can copy and paste this link into your browser:</p>
-        <p>${verificationUrl}</p>
-        <p>This verification link will expire in 24 hours.</p>
+        <p style="font-size:16px;">Hi ${firstName || 'there'},</p>
+        <p class="muted">Thanks for joining DonorHub. Please verify your email address to complete account setup and start creating or supporting campaigns.</p>
+        <div style="text-align:center; margin:20px 0;">
+          <a href="${verificationUrl}" class="btn">Verify my email</a>
+        </div>
+        <p class="muted">If the button doesn't work, copy and paste this link into your browser:</p>
+        <p style="word-break:break-all;">${verificationUrl}</p>
+        <p class="muted">This link will expire in 24 hours.</p>
       </div>
       <div class="footer">
-        <p>Best regards,<br>The DonorHub Team</p>
+        <div>Best regards,<br/>The DonorHub Team</div>
       </div>
-    </body>
-    </html>
+    </div>
+  </body>
+  </html>
   `;
 };
 
-// Password reset email template
 const getPasswordResetEmailTemplate = (firstName, resetToken) => {
-  const resetUrl = `${process.env.CLIENT_URL || 'http://localhost:3000'}/reset-password/${resetToken}`;
-
+  const resetUrl = `${CLIENT_URL}/reset-password/${resetToken}`;
   return `
-    <!DOCTYPE html>
-    <html>
-    <head>
-      <meta charset="utf-8">
-      <meta name="viewport" content="width=device-width, initial-scale=1.0">
-      <title>Password Reset - DonorHub</title>
-      <style>
-        body {
-          font-family: Arial, sans-serif;
-          line-height: 1.6;
-          color: #333;
-          max-width: 600px;
-          margin: 0 auto;
-          padding: 20px;
-        }
-        .header {
-          background: #dc2626;
-          color: white;
-          padding: 30px;
-          text-align: center;
-          border-radius: 10px 10px 0 0;
-        }
-        .content {
-          background: #f9fafb;
-          padding: 30px;
-          border-radius: 0 0 10px 10px;
-        }
-        .button {
-          display: inline-block;
-          background: #dc2626;
-          color: white;
-          padding: 12px 24px;
-          text-decoration: none;
-          border-radius: 6px;
-          margin: 20px 0;
-        }
-        .footer {
-          text-align: center;
-          margin-top: 30px;
-          color: #6b7280;
-          font-size: 14px;
-        }
-        .warning {
-          background: #fef2f2;
-          border: 1px solid #fecaca;
-          color: #dc2626;
-          padding: 15px;
-          border-radius: 6px;
-          margin: 20px 0;
-        }
-      </style>
-    </head>
-    <body>
-      <div class="header">
-        <h1>Password Reset Request</h1>
-      </div>
-      <div class="content">
-        <h2>Hi ${firstName},</h2>
-        <p>We received a request to reset your password for your DonorHub account.</p>
-        <p>Click the button below to reset your password:</p>
-        <a href="${resetUrl}" class="button">Reset Password</a>
-        <p>If the button doesn't work, you can copy and paste this link into your browser:</p>
-        <p>${resetUrl}</p>
-        <div class="warning">
-          <strong>Important:</strong> This password reset link will expire in 10 minutes. If you didn't request this password reset, please ignore this email.
+  <!doctype html>
+  <html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Password Reset</title>
+    <style>
+      body { font-family: Arial, sans-serif; color: #333; background:#f6f8fa; }
+      .wrap { max-width:600px; margin:24px auto; background:#fff; border-radius:8px; padding:24px; box-shadow:0 6px 18px rgba(0,0,0,0.06); }
+      .header { background:#dc2626; color:#fff; padding:18px; border-radius:6px; text-align:center; }
+      .btn { display:inline-block; background:#dc2626; color:#fff; padding:12px 18px; border-radius:6px; text-decoration:none; font-weight:600; }
+      .muted { color:#6b7280; font-size:14px; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="header"><h2>Password Reset Request</h2></div>
+      <div style="padding:18px;">
+        <p>Hi ${firstName || ''},</p>
+        <p class="muted">We received a request to reset your DonorHub password. Click the button below to proceed. If you didn't request a password reset, you can safely ignore this email.</p>
+        <div style="text-align:center; margin:18px 0;">
+          <a href="${resetUrl}" class="btn">Reset Password</a>
         </div>
+        <p class="muted">This link will expire in 10 minutes.</p>
+        <p style="word-break:break-all;">${resetUrl}</p>
       </div>
-      <div class="footer">
-        <p>Best regards,<br>The DonorHub Team</p>
-      </div>
-    </body>
-    </html>
+    </div>
+  </body>
+  </html>
   `;
 };
 
-// Donation receipt template
 const getDonationReceiptTemplate = (firstName, donation, campaign) => {
+  const dateStr = donation?.createdAt ? new Date(donation.createdAt).toLocaleString() : new Date().toLocaleString();
+  const amount = donation?.amount ? Number(donation.amount).toLocaleString('en-IN') : '0';
   return `
-    <!DOCTYPE html>
-    <html>
-    <head>
-      <meta charset="utf-8">
-      <meta name="viewport" content="width=device-width, initial-scale=1.0">
-      <title>Donation Receipt - DonorHub</title>
-      <style>
-        body {
-          font-family: Arial, sans-serif;
-          line-height: 1.6;
-          color: #333;
-          max-width: 600px;
-          margin: 0 auto;
-          padding: 20px;
-        }
-        .header {
-          background: #10b981;
-          color: white;
-          padding: 30px;
-          text-align: center;
-          border-radius: 10px 10px 0 0;
-        }
-        .content {
-          background: #f9fafb;
-          padding: 30px;
-          border-radius: 0 0 10px 10px;
-        }
-        .receipt-details {
-          background: white;
-          padding: 20px;
-          border-radius: 6px;
-          margin: 20px 0;
-          border: 1px solid #e5e7eb;
-        }
-        .receipt-details h3 {
-          margin-top: 0;
-          color: #4f46e5;
-        }
-        .receipt-details p {
-          margin: 8px 0;
-        }
-        .amount {
-          font-size: 24px;
-          font-weight: bold;
-          color: #10b981;
-        }
-        .footer {
-          text-align: center;
-          margin-top: 30px;
-          color: #6b7280;
-          font-size: 14px;
-        }
-      </style>
-    </head>
-    <body>
-      <div class="header">
-        <h1>Thank You for Your Donation!</h1>
-      </div>
-      <div class="content">
-        <h2>Hi ${firstName},</h2>
-        <p>Your generous donation has been successfully processed. Thank you for supporting our mission!</p>
-
-        <div class="receipt-details">
-          <h3>Donation Receipt</h3>
-          <p><strong>Campaign:</strong> ${campaign.title}</p>
-          <p><strong>Donation ID:</strong> ${donation._id}</p>
-          <p><strong>Date:</strong> ${new Date(donation.createdAt).toLocaleDateString()}</p>
-          <p><strong>Amount:</strong> <span class="amount">₹${donation.amount.toLocaleString('en-IN')}</span></p>
-          ${donation.message ? `<p><strong>Message:</strong> ${donation.message}</p>` : ''}
-          <p><strong>Payment ID:</strong> ${donation.razorpayPaymentId}</p>
+  <!doctype html>
+  <html>
+  <head>
+    <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Donation Receipt</title>
+    <style>
+      body { font-family: Arial, sans-serif; color:#333; background:#f6f8fa; }
+      .wrap { max-width:600px; margin:24px auto; background:#fff; border-radius:8px; padding:20px; box-shadow:0 6px 18px rgba(0,0,0,0.06); }
+      .header { background:#10b981; color:#fff; padding:16px; border-radius:6px; text-align:center; }
+      .receipt { background:#fff; padding:16px; margin-top:12px; border-radius:6px; border:1px solid #e5e7eb; }
+      .amount { font-size:22px; font-weight:700; color:#10b981; }
+      .muted { color:#6b7280; font-size:14px; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="header"><h2>Thank you for your donation!</h2></div>
+      <div style="padding:18px;">
+        <p>Hi ${firstName || ''},</p>
+        <p class="muted">We have received your donation. Below are the details:</p>
+        <div class="receipt">
+          <p><strong>Campaign:</strong> ${campaign?.title || '—'}</p>
+          <p><strong>Donation ID:</strong> ${donation?._id || '—'}</p>
+          <p><strong>Date:</strong> ${dateStr}</p>
+          <p><strong>Amount:</strong> <span class="amount">₹${amount}</span></p>
+          ${donation?.message ? `<p><strong>Message:</strong> ${donation.message}</p>` : ''}
+          ${donation?.razorpayPaymentId ? `<p><strong>Payment ID:</strong> ${donation.razorpayPaymentId}</p>` : ''}
         </div>
-
-        <p>Your contribution will make a real difference in the lives of those who need it most.</p>
-        <p>You can download your official receipt from your dashboard at any time.</p>
+        <p class="muted">This is your official receipt. You can also download receipts from your DonorHub dashboard.</p>
       </div>
-      <div class="footer">
-        <p>Best regards,<br>The DonorHub Team</p>
-      </div>
-    </body>
-    </html>
+    </div>
+  </body>
+  </html>
   `;
 };
 
-// Campaign verification email template
 const getCampaignVerificationTemplate = (campaignTitle, isApproved, notes) => {
   const status = isApproved ? 'Approved' : 'Rejected';
   const color = isApproved ? '#10b981' : '#dc2626';
-  const message = isApproved
-    ? 'Congratulations! Your campaign has been approved and is now live on the platform.'
-    : 'We\'re sorry, but your campaign has been rejected. Please review the feedback below.';
-
   return `
-    <!DOCTYPE html>
-    <html>
-    <head>
-      <meta charset="utf-8">
-      <meta name="viewport" content="width=device-width, initial-scale=1.0">
-      <title>Campaign ${status} - DonorHub</title>
-      <style>
-        body {
-          font-family: Arial, sans-serif;
-          line-height: 1.6;
-          color: #333;
-          max-width: 600px;
-          margin: 0 auto;
-          padding: 20px;
-        }
-        .header {
-          background: ${color};
-          color: white;
-          padding: 30px;
-          text-align: center;
-          border-radius: 10px 10px 0 0;
-        }
-        .content {
-          background: #f9fafb;
-          padding: 30px;
-          border-radius: 0 0 10px 10px;
-        }
-        .campaign-info {
-          background: white;
-          padding: 20px;
-          border-radius: 6px;
-          margin: 20px 0;
-          border: 1px solid #e5e7eb;
-        }
-        .footer {
-          text-align: center;
-          margin-top: 30px;
-          color: #6b7280;
-          font-size: 14px;
-        }
-        .notes {
-          background: #fef3c7;
-          border: 1px solid #fbbf24;
-          padding: 15px;
-          border-radius: 6px;
-          margin: 20px 0;
-        }
-      </style>
-    </head>
-    <body>
-      <div class="header">
-        <h1>Campaign ${status}</h1>
+  <!doctype html>
+  <html>
+  <head>
+    <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Campaign ${status}</title>
+    <style>
+      body { font-family: Arial, sans-serif; color:#333; background:#f6f8fa; }
+      .wrap { max-width:600px; margin:24px auto; background:#fff; border-radius:8px; padding:20px; box-shadow:0 6px 18px rgba(0,0,0,0.06); }
+      .header { background:${color}; color:#fff; padding:18px; border-radius:6px; text-align:center; }
+      .muted { color:#6b7280; font-size:14px; }
+      .notes { background:#fff4; border-radius:6px; padding:12px; margin-top:12px; border:1px solid rgba(0,0,0,0.04); }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="header"><h2>Campaign ${status}</h2></div>
+      <div style="padding:18px;">
+        <p>Your campaign: <strong>${campaignTitle}</strong></p>
+        <p class="muted">${isApproved ? 'Congratulations — your campaign has been approved and will appear on the platform.' : 'Unfortunately, your campaign was rejected. See notes below for details.'}</p>
+        ${notes ? `<div class="notes"><strong>Notes:</strong><div style="margin-top:8px">${notes}</div></div>` : ''}
+        <p class="muted">If you have questions, reply to this email or contact support.</p>
       </div>
-      <div class="content">
-        <p>Hello,</p>
-        <p>${message}</p>
-
-        <div class="campaign-info">
-          <h3>Campaign Details</h3>
-          <p><strong>Title:</strong> ${campaignTitle}</p>
-          <p><strong>Status:</strong> ${status}</p>
-          ${notes ? `<div class="notes"><strong>Notes:</strong> ${notes}</div>` : ''}
-        </div>
-
-        ${isApproved ? '<p>You can now start sharing your campaign and accepting donations. Good luck!</p>' : '<p>You can edit and resubmit your campaign based on the feedback provided.</p>'}
-      </div>
-      <div class="footer">
-        <p>Best regards,<br>The DonorHub Team</p>
-      </div>
-    </body>
-    </html>
+    </div>
+  </body>
+  </html>
   `;
 };
 
-// Send welcome email
+// ---------------------------
+// Public send functions
+// ---------------------------
+
 const sendWelcomeEmail = async (email, firstName, verificationToken) => {
-  const subject = 'Welcome to DonorHub - Please Verify Your Email';
+  const subject = 'Welcome to DonorHub — Verify your email';
   const html = getWelcomeEmailTemplate(firstName, verificationToken);
-  const text = `Welcome to DonorHub! Please verify your email by visiting: ${process.env.CLIENT_URL || 'http://localhost:3000'}/verify-email/${verificationToken}`;
+  const text = `Welcome to DonorHub! Verify at: ${CLIENT_URL}/verify-email/${verificationToken}`;
 
-  return await sendEmail({
-    to: email,
-    subject,
-    html,
-    text
-  });
+  return await sendEmail({ to: email, subject, html, text });
 };
 
-// Send password reset email
 const sendPasswordResetEmail = async (email, firstName, resetToken) => {
-  const subject = 'Password Reset Request - DonorHub';
+  const subject = 'DonorHub — Password reset';
   const html = getPasswordResetEmailTemplate(firstName, resetToken);
-  const text = `Reset your password by visiting: ${process.env.CLIENT_URL || 'http://localhost:3000'}/reset-password/${resetToken}`;
+  const text = `Reset your password here: ${CLIENT_URL}/reset-password/${resetToken}`;
 
-  return await sendEmail({
-    to: email,
-    subject,
-    html,
-    text
-  });
+  return await sendEmail({ to: email, subject, html, text });
 };
 
-// Send donation receipt
 const sendDonationReceipt = async (email, firstName, donation, campaign) => {
-  const subject = 'Donation Receipt - DonorHub';
+  const subject = `Donation receipt — ${campaign?.title || ''}`;
   const html = getDonationReceiptTemplate(firstName, donation, campaign);
-  const text = `Thank you for your donation of ₹${donation.amount} to ${campaign.title}. Donation ID: ${donation._id}`;
+  const text = `Thanks for donating ₹${donation?.amount || ''} to ${campaign?.title || ''}. Donation ID: ${donation?._id || ''}`;
 
-  return await sendEmail({
-    to: email,
-    subject,
-    html,
-    text
-  });
+  return await sendEmail({ to: email, subject, html, text });
 };
 
-// Send campaign verification notification
 const sendCampaignVerificationEmail = async (email, campaignTitle, isApproved, notes) => {
-  const subject = `Campaign ${isApproved ? 'Approved' : 'Rejected'} - DonorHub`;
+  const subject = `Campaign ${isApproved ? 'Approved' : 'Rejected'} — DonorHub`;
   const html = getCampaignVerificationTemplate(campaignTitle, isApproved, notes);
-  const text = `Your campaign "${campaignTitle}" has been ${isApproved ? 'approved' : 'rejected'}.`;
+  const text = `Your campaign "${campaignTitle}" has been ${isApproved ? 'approved' : 'rejected'}. ${notes ? 'Notes: ' + notes : ''}`;
 
-  return await sendEmail({
-    to: email,
-    subject,
-    html,
-    text
-  });
+  return await sendEmail({ to: email, subject, html, text });
 };
 
+// Export
 module.exports = {
+  createTransport,
+  verifyTransporter,
+  sendEmail,
   sendWelcomeEmail,
   sendPasswordResetEmail,
   sendDonationReceipt,
-  sendCampaignVerificationEmail
+  sendCampaignVerificationEmail,
 };

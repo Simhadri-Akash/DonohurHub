@@ -1,53 +1,79 @@
+// server/config/database.js
 const mongoose = require('mongoose');
 
+mongoose.set('strictQuery', false); // avoid future warnings
+
+const DEFAULT_LOCAL = 'mongodb://127.0.0.1:27017/donorhub';
+
 const connectDB = async () => {
+  const uri = process.env.MONGO_URI || process.env.MONGODB_URI || DEFAULT_LOCAL;
+
+  if (!uri) {
+    console.error('❌ No MongoDB URI configured (MONGO_URI or MONGODB_URI).');
+    throw new Error('Missing MongoDB URI');
+  }
+
   try {
-    const conn = await mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/donorhub', {
-      useNewUrlParser: true,
-      useUnifiedTopology: true,
+    // connect: modern mongoose doesn't require useNewUrlParser/useUnifiedTopology flags
+    const conn = await mongoose.connect(uri, {
+      // keep options minimal and compatible
+      // you can add poolSize, serverSelectionTimeoutMS etc. here if needed
     });
 
     console.log(`✅ MongoDB Connected: ${conn.connection.host}`);
 
-    // Create indexes for better performance
+    // Create helpful indexes (wrap in try/catch so index errors don't crash startup)
     await createIndexes();
 
+    return conn;
   } catch (error) {
-    console.error('❌ Database connection failed:', error.message);
-    process.exit(1);
+    console.error('❌ Database connection failed:', error.message || error);
+    // rethrow so calling script/server can decide how to handle it
+    throw error;
   }
 };
 
 const createIndexes = async () => {
   try {
-    // User collection indexes
-    await mongoose.connection.collection('users').createIndex({ email: 1 }, { unique: true });
-    await mongoose.connection.collection('users').createIndex({ role: 1 });
-    await mongoose.connection.collection('users').createIndex({ isActive: 1 });
+    const db = mongoose.connection.db;
 
-    // Campaign collection indexes
-    await mongoose.connection.collection('campaigns').createIndex({ creatorId: 1 });
-    await mongoose.connection.collection('campaigns').createIndex({ category: 1 });
-    await mongoose.connection.collection('campaigns').createIndex({ status: 1 });
-    await mongoose.connection.collection('campaigns').createIndex({ createdAt: -1 });
-    await mongoose.connection.collection('campaigns').createIndex({ isFeatured: 1 });
+    // Create indexes only if collection exists; collection creation is idempotent.
+    await db.collection('users').createIndex({ email: 1 }, { unique: true }).catch(() => {});
+    await db.collection('users').createIndex({ role: 1 }).catch(() => {});
+    await db.collection('users').createIndex({ isActive: 1 }).catch(() => {});
 
-    // Donation collection indexes
-    await mongoose.connection.collection('donations').createIndex({ campaignId: 1 });
-    await mongoose.connection.collection('donations').createIndex({ donorId: 1 });
-    await mongoose.connection.collection('donations').createIndex({ createdAt: -1 });
-    await mongoose.connection.collection('donations').createIndex({ status: 1 });
+    await db.collection('campaigns').createIndex({ creatorId: 1 }).catch(() => {});
+    await db.collection('campaigns').createIndex({ category: 1 }).catch(() => {});
+    await db.collection('campaigns').createIndex({ status: 1 }).catch(() => {});
+    await db.collection('campaigns').createIndex({ createdAt: -1 }).catch(() => {});
+    await db.collection('campaigns').createIndex({ isFeatured: 1 }).catch(() => {});
 
-    // Blog collection indexes
-    await mongoose.connection.collection('blogposts').createIndex({ author: 1 });
-    await mongoose.connection.collection('blogposts').createIndex({ status: 1 });
-    await mongoose.connection.collection('blogposts').createIndex({ publishedAt: -1 });
-    await mongoose.connection.collection('blogposts').createIndex({ tags: 1 });
+    await db.collection('donations').createIndex({ campaignId: 1 }).catch(() => {});
+    await db.collection('donations').createIndex({ donorId: 1 }).catch(() => {});
+    await db.collection('donations').createIndex({ createdAt: -1 }).catch(() => {});
+    await db.collection('donations').createIndex({ status: 1 }).catch(() => {});
+    // sparse unique index for paymentId
+    await db.collection('donations').createIndex({ razorpayPaymentId: 1 }, { unique: true, sparse: true }).catch(() => {});
+    await db.collection('donations').createIndex({ razorpayOrderId: 1 }).catch(() => {});
+
+    await db.collection('blogposts').createIndex({ author: 1 }).catch(() => {});
+    await db.collection('blogposts').createIndex({ status: 1 }).catch(() => {});
+    await db.collection('blogposts').createIndex({ publishedAt: -1 }).catch(() => {});
+    await db.collection('blogposts').createIndex({ tags: 1 }).catch(() => {});
 
     console.log('✅ Database indexes created successfully');
-  } catch (error) {
-    console.error('❌ Error creating indexes:', error.message);
+  } catch (err) {
+    console.error('❌ Error creating indexes:', err.message || err);
   }
 };
 
-module.exports = { connectDB };
+const disconnectDB = async () => {
+  try {
+    await mongoose.disconnect();
+    console.log('🔌 MongoDB disconnected');
+  } catch (err) {
+    console.warn('Error during MongoDB disconnect', err);
+  }
+};
+
+module.exports = { connectDB, disconnectDB };

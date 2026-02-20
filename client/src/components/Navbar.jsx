@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { useSocket } from '../context/SocketContext'
+import logo from '../assets/logo.png'; // or .svg, .jpg, etc.
 
 const Navbar = () => {
   const { user, isAuthenticated, logout } = useAuth()
@@ -52,7 +53,7 @@ const Navbar = () => {
     if (!user) return '/dashboard'
     switch (user.role) {
       case 'admin':
-        return '/dashboard/admin'
+        return '/dashboard/'
       case 'creator':
         return '/dashboard/creator'
       default:
@@ -66,8 +67,7 @@ const Navbar = () => {
         <div className="flex justify-between items-center h-16">
           {/* Logo - Left side */}
           <Link to="/" className="flex items-center space-x-2">
-            <div className="text-3xl">💝</div>
-            <span className="text-xl font-bold text-text-primary">DonorHub</span>
+             <img src={logo} alt="donorhub" />
           </Link>
 
           {/* Desktop Navigation - Center */}
@@ -140,6 +140,17 @@ const Navbar = () => {
                       >
                         Dashboard
                       </Link>
+
+                      {user?.role === 'admin' && (
+                        <Link
+                          to="/dashboard/admin/withdrawals"
+                          className="dropdown-item"
+                          onClick={() => setIsProfileMenuOpen(false)}
+                        >
+                          Withdrawal Requests
+                        </Link>
+                      )}
+
                       <div className="border-t border-gray-100">
                         <button
                           onClick={handleLogout}
@@ -227,6 +238,17 @@ const Navbar = () => {
                     >
                       Dashboard
                     </Link>
+
+                    {user?.role === 'admin' && (
+                      <Link
+                        to="/dashboard/admin/withdrawals"
+                        className="nav-link"
+                        onClick={() => setIsMenuOpen(false)}
+                      >
+                        Withdrawal Requests
+                      </Link>
+                    )}
+
 
                     <Link
                       to="/profile"

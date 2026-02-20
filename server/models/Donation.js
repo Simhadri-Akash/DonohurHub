@@ -1,3 +1,4 @@
+// server/models/Donation.js
 const mongoose = require('mongoose');
 
 const donationSchema = new mongoose.Schema({
@@ -17,21 +18,27 @@ const donationSchema = new mongoose.Schema({
     min: [1, 'Donation amount must be at least ₹1'],
     max: [1000000, 'Donation amount cannot exceed ₹10,00,000']
   },
+  // Order is created at "intent" time and must exist
   razorpayOrderId: {
     type: String,
     required: [true, 'Razorpay order ID is required'],
     trim: true
   },
+  // Payment fields are NOT required at creation time for pending orders
   razorpayPaymentId: {
     type: String,
-    required: [true, 'Razorpay payment ID is required'],
-    trim: true
+    trim: true,
+    default: undefined, // keep undefined until payment succeeds
   },
   razorpaySignature: {
     type: String,
-    required: [true, 'Razorpay signature is required'],
-    trim: true
+    trim: true,
+    default: undefined,
   },
+  gatewayFee: { type: Number, default: 0 },
+  platformFee: { type: Number, default: 0 },
+  netAmount: { type: Number, default: 0 },
+
   status: {
     type: String,
     enum: ['pending', 'completed', 'failed', 'refunded'],
@@ -112,7 +119,8 @@ donationSchema.index({ donorId: 1 });
 donationSchema.index({ createdAt: -1 });
 donationSchema.index({ status: 1 });
 donationSchema.index({ amount: 1 });
-donationSchema.index({ razorpayPaymentId: 1 }, { unique: true });
+// Make payment id unique when present but allow many docs without it
+donationSchema.index({ razorpayPaymentId: 1 }, { unique: true, sparse: true });
 donationSchema.index({ razorpayOrderId: 1 });
 
 // Compound indexes

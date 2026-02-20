@@ -1,8 +1,7 @@
 import React, { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
-import Navbar from '../../components/Navbar'
-import Footer from '../../components/Footer'
+
 import LoadingSpinner from '../../components/LoadingSpinner'
 
 const Login = () => {
@@ -61,8 +60,7 @@ const Login = () => {
 
   return (
     <div className="min-h-screen bg-bg-soft-blue flex flex-col">
-      <Navbar />
-
+  
       <main className="flex-1 flex items-center justify-center py-12">
         <div className="container-custom max-w-md">
           <div className="bg-white rounded-card shadow-soft p-8">
@@ -172,7 +170,6 @@ const Login = () => {
         </div>
       </main>
 
-      <Footer />
     </div>
   )
 }

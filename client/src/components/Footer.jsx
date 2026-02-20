@@ -46,7 +46,7 @@ const Footer = () => {
           {/* Brand Column */}
           <div className="lg:col-span-2">
             <div className="flex items-center space-x-2 mb-4">
-              <div className="text-3xl">💝</div>
+              
               <span className="text-xl font-bold text-white">DonorHub</span>
             </div>
             <p className="text-gray-400 mb-6 max-w-md">

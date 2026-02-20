@@ -1,3 +1,4 @@
+// client/src/context/AuthContext.jsx
 import React, { createContext, useContext, useReducer, useEffect } from 'react'
 import toast from 'react-hot-toast'
 import api from '../services/api'
@@ -5,7 +6,7 @@ import api from '../services/api'
 // Initial state
 const initialState = {
   user: null,
-  token: localStorage.getItem('token'),
+  token: localStorage.getItem('donorhub_token'),
   loading: true,
   isInitialized: false,
 }
@@ -106,13 +107,13 @@ const AuthContext = createContext()
 export const AuthProvider = ({ children }) => {
   const [state, dispatch] = useReducer(authReducer, initialState)
 
-  // Set up API token when token changes
+  // Keep axios + localStorage in sync with token
   useEffect(() => {
     if (state.token) {
-      localStorage.setItem('token', state.token)
+      localStorage.setItem('donorhub_token', state.token)
       api.defaults.headers.common['Authorization'] = `Bearer ${state.token}`
     } else {
-      localStorage.removeItem('token')
+      localStorage.removeItem('donorhub_token')
       delete api.defaults.headers.common['Authorization']
     }
   }, [state.token])
@@ -134,10 +135,9 @@ export const AuthProvider = ({ children }) => {
             type: AUTH_ACTIONS.LOAD_USER_FAILURE,
             payload: error.response?.data?.error || 'Failed to load user',
           })
-          // Remove invalid token
-          localStorage.removeItem('token')
+          localStorage.removeItem('donorhub_token')
         }
-      } else if (!state.token) {
+      } else if (!state.token && !state.isInitialized) {
         dispatch({
           type: AUTH_ACTIONS.LOAD_USER_SUCCESS,
           payload: null,
@@ -254,7 +254,7 @@ export const AuthProvider = ({ children }) => {
   // Reset password
   const resetPassword = async (token, passwordData) => {
     try {
-      await api.post(`/auth/reset-password`, { token, ...passwordData })
+      await api.post('/auth/reset-password', { token, ...passwordData })
       toast.success('Password reset successful!')
     } catch (error) {
       const errorMessage = error.response?.data?.error || 'Password reset failed'
@@ -280,32 +280,14 @@ export const AuthProvider = ({ children }) => {
     dispatch({ type: AUTH_ACTIONS.CLEAR_ERROR })
   }
 
-  // Check if user has specific role
-  const hasRole = (role) => {
-    return state.user?.role === role
-  }
+  // Helper functions
+  const hasRole = (role) => state.user?.role === role
+  const hasAnyRole = (roles) => roles.includes(state.user?.role)
+  const isAuthenticated = () => !!state.token && !!state.user
+  const isVerified = () => state.user?.isVerified === true
 
-  // Check if user has any of the specified roles
-  const hasAnyRole = (roles) => {
-    return roles.includes(state.user?.role)
-  }
-
-  // Check if user is authenticated
-  const isAuthenticated = () => {
-    return !!state.token && !!state.user
-  }
-
-  // Check if user is verified
-  const isVerified = () => {
-    return state.user?.isVerified === true
-  }
-
-  // Value object to be provided by context
   const value = {
-    // State
     ...state,
-
-    // Actions
     login,
     register,
     logout,
@@ -315,8 +297,6 @@ export const AuthProvider = ({ children }) => {
     resetPassword,
     resendVerification,
     clearError,
-
-    // Helper functions
     hasRole,
     hasAnyRole,
     isAuthenticated,

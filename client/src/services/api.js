@@ -1,90 +1,62 @@
+// client/src/services/api.js
 import axios from 'axios'
 import toast from 'react-hot-toast'
-
+import api from './apiInstance';
 // Create axios instance with default config
-const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:5000/api',
-  timeout: 10000,
-  headers: {
-    'Content-Type': 'application/json',
-  },
-})
 
 // Request interceptor to add auth token
 api.interceptors.request.use(
   (config) => {
-    const token = localStorage.getItem('token')
+    const token = localStorage.getItem("donorhub_token");
     if (token) {
-      config.headers.Authorization = `Bearer ${token}`
+      config.headers.Authorization = `Bearer ${token}`;
     }
-    return config
+    return config;
   },
-  (error) => {
-    return Promise.reject(error)
-  }
-)
+  (error) => Promise.reject(error)
+);
+
 
 // Response interceptor to handle common responses
 api.interceptors.response.use(
-  (response) => {
-    return response
-  },
+  (response) => response,
   (error) => {
-    // Handle common error scenarios
     if (error.response) {
       const { status, data } = error.response
+      const url = error.config?.url || ''
 
-      switch (status) {
-        case 401:
-          // Unauthorized - token expired or invalid
-          localStorage.removeItem('token')
-          delete api.defaults.headers.common['Authorization']
+      if (status === 401) {
+        console.warn('API 401 at', url, data)
 
-          if (!window.location.pathname.includes('/login') &&
-              !window.location.pathname.includes('/register')) {
-            window.location.href = '/login'
-            toast.error('Session expired. Please login again.')
-          }
-          break
-
-        case 403:
-          // Forbidden - user doesn't have permission
-          toast.error('You do not have permission to perform this action.')
-          break
-
-        case 404:
-          // Not found
-          if (!data.error?.includes('Route not found')) {
-            toast.error(data.error || 'Resource not found.')
-          }
-          break
-
-        case 429:
-          // Too many requests
-          toast.error('Too many requests. Please try again later.')
-          break
-
-        case 500:
-          // Server error
-          toast.error('Server error. Please try again later.')
-          break
-
-        default:
-          // Other errors
-          const errorMessage = data.error || data.message || 'An error occurred'
-          toast.error(errorMessage)
+        if (!url.includes('/auth/login') && !url.includes('/auth/register')) {
+          toast.error(data.error || 'Unauthorized request')
+        }
+      } else if (status === 403) {
+        toast.error('You do not have permission to perform this action.')
+      } else if (status === 404) {
+        if (!data.error?.includes('Route not found')) {
+          toast.error(data.error || 'Resource not found.')
+        }
+      } else if (status === 429) {
+        toast.error('Too many requests. Please try again later.')
+      } else if (status === 500) {
+        toast.error('Server error. Please try again later.')
+      } else {
+        const errorMessage = data.error || data.message || 'An error occurred'
+        toast.error(errorMessage)
       }
     } else if (error.request) {
-      // Network error
       toast.error('Network error. Please check your connection.')
     } else {
-      // Other errors
       toast.error('An error occurred. Please try again.')
     }
 
     return Promise.reject(error)
   }
 )
+
+
+
 
 // API methods for different endpoints
 export const authAPI = {
@@ -109,53 +81,97 @@ export const campaignsAPI = {
   create: (campaignData) => api.post('/campaigns', campaignData),
   update: (id, campaignData) => api.put(`/campaigns/${id}`, campaignData),
   delete: (id) => api.delete(`/campaigns/${id}`),
+
+  // Verification / feature / fraud
   verify: (id, data) => api.post(`/campaigns/${id}/verify`, data),
   feature: (id, data) => api.post(`/campaigns/${id}/feature`, data),
+  toggleFraud: (id, reason) => api.post(`/campaigns/${id}/fraud`, { reason }),
+
+  // Audit trail
+  getAuditTrail: (id) => api.get(`/campaigns/${id}/audit`),
 
   // Campaign statistics
   getStats: () => api.get('/campaigns/stats'),
   getCategories: () => api.get('/campaigns/categories'),
 
   // Campaign images
-  uploadImages: (id, formData) => api.post(`/campaigns/${id}/upload-images`, formData, {
-    headers: { 'Content-Type': 'multipart/form-data' }
-  }),
-  removeImage: (id, imageIndex) => api.delete(`/campaigns/${id}/images/${imageIndex}`),
+  uploadImages: (id, formData) =>
+    api.post(`/campaigns/${id}/upload-images`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    }),
+  removeImage: (id, imageIndex) =>
+    api.delete(`/campaigns/${id}/images/${imageIndex}`),
 
   // Campaign donations
-  getCampaignDonations: (id, params = {}) => api.get(`/donations/campaign/${id}`, { params }),
-}
+  getCampaignDonations: (id, params = {}) =>
+    api.get(`/donations/campaign/${id}`, { params }),
+
+  // Creator stats
+  getCreatorMonthlyRevenue() {
+    return api.get('/campaigns/stats/creator-monthly');
+  },
+  getCreatorOverviewStats() {
+    return api.get('/campaigns/stats/creator-overview');
+  },
+};
+
 
 export const donationsAPI = {
-  // Donation management
   getAll: (params = {}) => api.get('/donations', { params }),
   getById: (id) => api.get(`/donations/${id}`),
   createOrder: (donationData) => api.post('/donations', donationData),
   verifyPayment: (paymentData) => api.post('/donations/verify', paymentData),
   getReceipt: (id) => api.get(`/donations/receipt/${id}`),
   refund: (id, data) => api.post(`/donations/${id}/refund`, data),
-
-  // Donation statistics
   getStats: (params = {}) => api.get('/donations/stats', { params }),
-}
+  // add any donor-specific endpoint you need
+  getDonorStats: (params = {}) => api.get('/donations/stats', { params }),
+};
+
 
 export const adminAPI = {
   // Dashboard
   getDashboard: (params = {}) => api.get('/admin/dashboard', { params }),
-  getAnalytics: (params = {}) => api.get('/admin/analytics/overview', { params }),
+  getAnalytics: (params = {}) =>
+    api.get('/admin/analytics/overview', { params }),
 
   // User management
   getUsers: (params = {}) => api.get('/admin/users', { params }),
-  updateUserStatus: (id, data) => api.put(`/admin/users/${id}/status`, data),
-  updateUserRole: (id, data) => api.put(`/admin/users/${id}/role`, data),
-
+  updateUserStatus: (id, data) =>
+    api.put(`/admin/users/${id}/status`, data),
+  updateUserRole: (id, data) =>
+    api.put(`/admin/users/${id}/role`, data),
+  toggleDonorFraud: (id, payload) =>
+    api.post(`/admin/donors/${id}/fraud`, payload),
   // Campaign management
   getCampaigns: (params = {}) => api.get('/admin/campaigns', { params }),
-  getPendingCampaigns: (params = {}) => api.get('/admin/campaigns/pending', { params }),
-
+  getPendingCampaigns: (params = {}) =>
+    api.get('/admin/campaigns/pending', { params }),
+  verifyCampaign: (id, data) => api.post(`/admin/campaigns/${id}/verify`, data),
+  setCampaignFeatured: (id, data) =>
+    api.post(`/admin/campaigns/${id}/feature`, data),
+  getAdminLogs: (params) => api.get('/admin/activity/logs', { params }),
+  getFraudHistory: (params) => api.get('/admin/fraud-history', {
+    params,
+  }),
   // Donation management
+  markCampaignFraud: (id, data) =>
+    api.post(`/admin/campaigns/${id}/fraud`, data), // { isFraud, reason }
+  markDonorFraud: (id, data) =>
+    api.post(`/admin/donors/${id}/fraud`, data), // { isFraud, reason }  
   getDonations: (params = {}) => api.get('/admin/donations', { params }),
-}
+  getFraudCampaigns: (params = {}) => api.get('/admin/fraud/campaigns', { params }),
+  getFraudDonors: (params = {}) => api.get('/admin/fraud/donors', { params }),
+  getActivityLogs: (params = {}) => api.get('/admin/activity/logs', { params }),
+  // Export
+  exportUsers: (params = {}) =>
+    api.get('/admin/export/users', { params, responseType: 'blob' }),
+  exportDonations: (params = {}) =>
+    api.get('/admin/export/donations', { params, responseType: 'blob' }),
+};
+
+
+
 
 export const blogAPI = {
   // Blog posts
@@ -221,6 +237,12 @@ export const uploadFiles = async (files, uploadType = 'general') => {
   } catch (error) {
     throw new Error(error.response?.data?.error || 'Upload failed')
   }
+}
+export const withdrawAPI = {
+  request: (data) => api.post('/withdrawals/request', data),
+  list: (params = {}) => api.get('/admin/withdrawals', { params }),
+  approve: (id, data = {}) => api.post(`/withdrawals/approve/${id}`, data),
+  reject: (id, data = {}) => api.post(`/withdrawals/reject/${id}`, data),
 }
 
 // Utility function for downloading files

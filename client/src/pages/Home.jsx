@@ -6,8 +6,7 @@ import StatsCard from '../components/StatsCard'
 import CategoryCard from '../components/CategoryCard'
 import LoadingSpinner from '../components/LoadingSpinner'
 import HeroSection from '../components/HeroSection'
-import Navbar from '../components/Navbar'
-import Footer from '../components/Footer'
+import StartCampaignButton from '../components/StartCampaignButton'
 
 const Home = () => {
   const [featuredCampaigns, setFeaturedCampaigns] = useState([])
@@ -37,11 +36,11 @@ const Home = () => {
   if (loading) {
     return (
       <div className="min-h-screen flex flex-col">
-        <Navbar />
+      
         <main className="flex-1 flex items-center justify-center">
           <LoadingSpinner size="lg" text="Loading homepage..." />
         </main>
-        <Footer />
+      
       </div>
     )
   }
@@ -85,8 +84,7 @@ const Home = () => {
 
   return (
     <div className="min-h-screen flex flex-col">
-      <Navbar />
-
+ 
       <main>
         {/* A. Hero Section - Big emotional hero images with headline and CTA buttons */}
         <HeroSection />
@@ -182,9 +180,7 @@ const Home = () => {
                 <p className="text-text-secondary mb-6">
                   Be the first to start a campaign and make a difference!
                 </p>
-                <Link to="/campaigns/create" className="btn btn-primary">
-                  Start a Campaign
-                </Link>
+                <StartCampaignButton className="btn btn-primary" />
               </div>
             )}
 
@@ -247,18 +243,13 @@ const Home = () => {
               >
                 Explore Campaigns
               </Link>
-              <Link
-                to="/register"
+              <StartCampaignButton
                 className="btn btn-outline border-white text-white hover:bg-white hover:text-primary-600"
-              >
-                Start a Campaign
-              </Link>
+              />
             </div>
           </div>
         </section>
       </main>
-
-      <Footer />
     </div>
   )
 }
