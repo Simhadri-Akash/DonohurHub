@@ -1,316 +1,111 @@
-# DonorHub - MERN Stack Donation Management System
+# DonorHub
 
-A secure and scalable web-based donation management platform built with the MERN stack (MongoDB, Express.js, React.js, Node.js). DonorHub connects donors with verified campaigns, providing real-time updates, secure payments, and comprehensive analytics.
+DonorHub is a full-stack donation and campaign crowdfunding platform built on the MERN stack. It lets donors browse and fund verified campaigns, lets creators launch and manage their own campaigns, and gives admins tools to review, verify, and moderate activity on the platform.
 
-## 🌟 Features
+## Overview
 
-### Core Functionality
-- **User Authentication**: JWT-based secure authentication with role-based access control
-- **Campaign Management**: Create, manage, and verify donation campaigns
-- **Payment Processing**: Integrated Razorpay payment gateway with real-time updates
-- **Real-time Updates**: WebSocket-powered live donation tracking and notifications
-- **Admin Dashboard**: Comprehensive analytics and campaign management tools
-- **Role-based Access**: Donor, Campaign Creator, and Admin roles with specific permissions
+DonorHub connects donors with fundraising campaigns across categories such as education, healthcare, disaster relief, and community welfare. Creators submit campaigns for admin review before they go live, donors contribute via Razorpay-processed payments, and campaign progress updates in real time across connected clients. The platform also includes withdrawal/payout workflows for campaign creators and an admin console for oversight.
 
-### Technical Features
-- **Secure Authentication**: JWT tokens, bcrypt password hashing, email verification
-- **File Uploads**: Cloudinary integration for campaign and profile images
-- **Email Notifications**: Automated receipts, verification emails, and campaign updates
-- **Real-time Features**: Socket.io for live donation updates and notifications
-- **Responsive Design**: Mobile-first design with Tailwind CSS
-- **API Rate Limiting**: Protection against abuse with configurable rate limits
-- **Input Validation**: Comprehensive validation and sanitization
+## Features
 
-## 🏗️ Architecture
+- **Authentication & authorization** — JWT-based login/registration with role-based access control for `donor`, `creator`, and `admin` roles
+- **Campaign management** — creators submit campaigns; admins review and verify them before they're publicly listed
+- **Donations & payments** — Razorpay order creation, payment signature verification, and webhook handling; donation records stored with status and receipt tracking
+- **Real-time updates** — Socket.io powers live donation/campaign updates, dashboard stats, and admin notifications
+- **File uploads** — Cloudinary integration (via Multer) for campaign images and avatars
+- **Email notifications** — Nodemailer-based transactional emails (SMTP/Gmail configurable)
+- **Withdrawals/payouts** — creator withdrawal requests with a separate admin approval workflow
+- **Admin dashboard** — analytics, campaign moderation, user management, activity logs, and fraud-related tracking endpoints
+- **Blog module** — basic content management for platform blog posts
+- **API security middleware** — Helmet for security headers, `express-rate-limit` on auth/campaign/stats endpoints, `express-validator` input validation, and configurable CORS
 
-### Backend (Node.js + Express.js)
-- **Server**: Express.js with middleware for security and validation
-- **Database**: MongoDB with Mongoose ODM
-- **Authentication**: JWT with role-based access control
-- **File Storage**: Cloudinary for image uploads
-- **Payments**: Razorpay integration with webhook handling
-- **Email**: Nodemailer for transactional emails
-- **Real-time**: Socket.io for WebSocket connections
+## Tech Stack
 
-### Frontend (React.js)
-- **Framework**: React 18 with modern hooks
-- **Routing**: React Router v6 with protected routes
-- **State Management**: Context API for auth and socket management
-- **Styling**: Tailwind CSS with custom components
-- **UI Components**: Reusable component library
-- **API Integration**: Axios with interceptors and error handling
+**Backend**
+- Node.js, Express.js
+- MongoDB with Mongoose
+- Socket.io
+- JWT (`jsonwebtoken`), `bcryptjs`
+- Razorpay SDK
+- Cloudinary SDK, Multer
+- Nodemailer
+- Helmet, `express-rate-limit`, `express-validator`, `cors`, `compression`, `morgan`
 
-### Database Schema
-- **Users**: Authentication, roles, profile management
-- **Campaigns**: Campaign details, verification, progress tracking
-- **Donations**: Payment records, receipt generation
-- **BlogPosts**: Content management system for blog functionality
+**Frontend**
+- React 18 (Vite)
+- React Router v6
+- Axios
+- Socket.io-client
+- Tailwind CSS
+- Recharts / Nivo (charts)
+- React Hook Form, React Hot Toast
 
-## 📁 Project Structure
+## Project Structure
 
 ```
-donorhub/
-├── client/                 # React frontend
-│   ├── public/
-│   ├── src/
-│   │   ├── components/     # Reusable UI components
-│   │   ├── context/        # React Context providers
-│   │   ├── pages/          # Page components
-│   │   ├── services/       # API services
-│   │   ├── hooks/          # Custom React hooks
-│   │   ├── utils/          # Utility functions
-│   │   ├── App.jsx         # Main App component
-│   │   ├── main.jsx        # Application entry point
-│   │   └── index.css       # Global styles
-│   ├── index.html          # HTML template
-│   ├── package.json        # Frontend dependencies
-│   └── vite.config.js      # Vite configuration
-├── server/                 # Node.js backend
-│   ├── config/             # Database and server configuration
-│   ├── controllers/        # Route controllers (in routes)
-│   ├── middleware/         # Authentication and security middleware
-│   ├── models/             # Mongoose database models
-│   ├── routes/             # API route definitions
-│   ├── services/           # Business logic services
-│   ├── utils/              # Utility functions
-│   ├── socket.js           # Socket.io configuration
-│   ├── server.js           # Express server setup
-│   └── package.json        # Backend dependencies
-├── .env.example            # Environment variables template
-└── README.md               # This file
+DonorHub/
+├── client/                 # React (Vite) frontend
+│   └── src/
+│       ├── components/     # UI components (including admin/wallet subfolders)
+│       ├── context/        # AuthContext, SocketContext
+│       ├── pages/          # Route pages (auth, campaigns, dashboard, admin, donations, ...)
+│       ├── services/       # Axios API clients
+│       └── hooks/          # Custom hooks (e.g. real-time dashboard hook)
+├── server/                 # Express backend
+│   ├── config/              # Database connection
+│   ├── middleware/          # auth, validation, security, error handling, uploads
+│   ├── models/              # Mongoose schemas (User, Campaign, Donation, Withdrawal, ...)
+│   ├── routes/               # API routes (auth, campaigns, donations, admin, blogs, withdrawals, webhooks)
+│   ├── services/             # Razorpay, Cloudinary uploads, email
+│   ├── scripts/              # One-off maintenance scripts (migrations, reconciliation)
+│   ├── socket.js             # Socket.io event handlers
+│   └── server.js             # Express app entry point
+└── README.md
 ```
 
-## 🚀 Getting Started
+> Note: the repository also contains an unrelated, unused top-level Next.js scaffold (`src/app`, `next.config.ts`) that is not part of the DonorHub application.
 
-### Prerequisites
-- Node.js 18+ and npm
-- MongoDB Atlas or local MongoDB instance
-- Razorpay account for payment processing
-- Cloudinary account for file uploads
-- Gmail account for email notifications (optional)
+## Running Locally
 
-### Installation
+**Prerequisites:** Node.js 18+, npm, a MongoDB instance (local or Atlas)
 
-1. **Clone the repository**
-   ```bash
-   git clone <repository-url>
-   cd donorhub
-   ```
-
-2. **Set up the backend**
+1. **Backend**
    ```bash
    cd server
    npm install
-   cp .env.example .env
+   cp .env.example .env   # fill in MongoDB URI, JWT secret, Razorpay/Cloudinary/email keys
+   npm run dev
    ```
 
-3. **Configure backend environment variables**
+2. **Frontend**
    ```bash
-   # Edit .env with your configuration
-   MONGODB_URI=mongodb+srv://...
-   JWT_SECRET=your-super-secret-jwt-key
-   RAZORPAY_KEY_ID=your_razorpay_key
-   RAZORPAY_KEY_SECRET=your_razorpay_secret
-   CLOUDINARY_CLOUD_NAME=your_cloudinary_cloud
-   EMAIL_USER=your-gmail@gmail.com
-   EMAIL_PASS=your-app-password
-   ```
-
-4. **Set up the frontend**
-   ```bash
-   cd ../client
+   cd client
    npm install
-   cp .env.example .env
-   ```
-
-5. **Configure frontend environment variables**
-   ```bash
-   # Edit .env with your configuration
-   VITE_API_URL=http://localhost:5000/api
-   VITE_SOCKET_URL=http://localhost:5000
-   VITE_RAZORPAY_KEY_ID=your_razorpay_key
-   ```
-
-6. **Start the development servers**
-
-   Backend (in `server/` directory):
-   ```bash
+   # configure client/.env (VITE_API_URL, VITE_SOCKET_URL, etc.)
    npm run dev
    ```
 
-   Frontend (in `client/` directory):
-   ```bash
-   npm run dev
-   ```
-
-7. **Access the application**
+3. **Access**
    - Frontend: http://localhost:5173
    - Backend API: http://localhost:5000
    - Health check: http://localhost:5000/api/health
 
-## 🔧 Configuration
+Razorpay, Cloudinary, and email credentials are required for those specific features to function; the server will start without them but related endpoints will return configuration errors.
 
-### Required Environment Variables
+## Project Status
 
-#### Backend (.env)
-```env
-# Server
-PORT=5000
-NODE_ENV=development
+Core Platform Completed · UI/UX Modernization in Progress
 
-# Database
-MONGODB_URI=mongodb+srv://...
+The core donation flow, campaign verification, payments, and admin tooling are implemented and functional in development. The project has not been verified as deployed to a production environment as part of this repository.
 
-# JWT
-JWT_SECRET=your-super-secret-jwt-key
-JWT_EXPIRE=7d
+## Background
 
-# Razorpay
-RAZORPAY_KEY_ID=rzp_test_...
-RAZORPAY_KEY_SECRET=...
+DonorHub was built as a full-stack learning project to gain hands-on experience with the MERN stack, third-party payment/media integrations (Razorpay, Cloudinary), and real-time features (Socket.io) in the context of web development and internship-oriented skill building.
 
-# Cloudinary
-CLOUDINARY_CLOUD_NAME=...
-CLOUDINARY_API_KEY=...
-CLOUDINARY_API_SECRET=...
+## Future Improvements
 
-# Email
-EMAIL_HOST=smtp.gmail.com
-EMAIL_PORT=587
-EMAIL_USER=your-gmail@gmail.com
-EMAIL_PASS=your-app-password
-EMAIL_FROM_NAME=DonorHub
-
-# CORS
-CLIENT_URL=http://localhost:5173
-```
-
-#### Frontend (.env)
-```env
-VITE_API_URL=http://localhost:5000/api
-VITE_SOCKET_URL=http://localhost:5000
-VITE_RAZORPAY_KEY_ID=rzp_test_...
-VITE_CLOUDINARY_CLOUD_NAME=...
-```
-
-## 📚 API Documentation
-
-### Authentication Endpoints
-- `POST /api/auth/register` - User registration
-- `POST /api/auth/login` - User login
-- `POST /api/auth/logout` - User logout
-- `GET /api/auth/profile` - Get user profile
-- `PUT /api/auth/profile` - Update user profile
-
-### Campaign Endpoints
-- `GET /api/campaigns` - Get all campaigns
-- `GET /api/campaigns/:id` - Get campaign by ID
-- `POST /api/campaigns` - Create campaign (creator/admin)
-- `PUT /api/campaigns/:id` - Update campaign
-- `POST /api/campaigns/:id/verify` - Verify campaign (admin)
-
-### Donation Endpoints
-- `POST /api/donations` - Create donation order
-- `POST /api/donations/verify` - Verify payment
-- `GET /api/donations/receipt/:id` - Get donation receipt
-
-### Admin Endpoints
-- `GET /api/admin/dashboard` - Admin dashboard stats
-- `GET /api/admin/users` - Manage users
-- `GET /api/admin/campaigns` - Manage campaigns
-- `GET /api/admin/analytics/overview` - System analytics
-
-## 🛡️ Security Features
-
-- **Authentication**: JWT tokens with expiration
-- **Authorization**: Role-based access control
-- **Input Validation**: Comprehensive validation and sanitization
-- **Rate Limiting**: Protection against brute force attacks
-- **CORS**: Configurable cross-origin resource sharing
-- **Security Headers**: Helmet.js for security headers
-- **Password Security**: bcrypt hashing with salt rounds
-- **Email Verification**: Required for account activation
-- **Payment Security**: Razorpay signature verification
-
-## 🧪 Testing
-
-The application includes comprehensive error handling and validation:
-
-### Backend Testing
-- Input validation with express-validator
-- Error handling with custom error classes
-- Security middleware testing
-- API endpoint validation
-
-### Frontend Testing
-- Form validation
-- Error boundary implementation
-- Loading states and error messages
-- Responsive design testing
-
-## 📦 Deployment
-
-### Production Build
-
-1. **Build frontend**
-   ```bash
-   cd client
-   npm run build
-   ```
-
-2. **Environment variables for production**
-   ```bash
-   NODE_ENV=production
-   MONGODB_URI=production-mongodb-uri
-   JWT_SECRET=production-jwt-secret
-   ```
-
-### Deployment Options
-
-- **Frontend**: Vercel, Netlify, or any static hosting service
-- **Backend**: Render, Railway, Heroku, or AWS EC2
-- **Database**: MongoDB Atlas for production
-- **File Storage**: Cloudinary CDN
-- **Email**: Production email service
-
-## 🤝 Contributing
-
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/AmazingFeature`)
-3. Commit your changes (`git commit -m 'Add some AmazingFeature'`)
-4. Push to the branch (`git push origin feature/AmazingFeature`)
-5. Open a Pull Request
-
-## 📄 License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
-## 🆘 Support
-
-For support and questions:
-- Email: support@donorhub.com
-- Create an issue in the repository
-- Check the FAQ section in the application
-
-## 🎯 Roadmap
-
-### Phase 2 Features
-- [ ] Blockchain transaction auditing
-- [ ] AI-based donor recommendations
-- [ ] Advanced analytics dashboard
-- [ ] Mobile application
-- [ ] International payment gateways
-- [ ] Recurring donations
-- [ ] Team fundraising
-- [ ] Corporate matching programs
-
-### Scalability Improvements
-- [ ] Microservices architecture
-- [ ] Load balancing
-- [ ] Database sharding
-- [ ] Redis caching
-- [ ] CDN integration
-
----
-
-Built with ❤️ by the DonorHub Team
+- Add an automated test suite (backend `jest`/`supertest` are present as dependencies but no tests currently exist)
+- Add a root `.env.example` and consolidate the duplicate email service modules on the backend
+- Expand campaign verification into a more detailed audit trail
+- Support recurring donations
+- Add pagination/caching for admin analytics endpoints as data volume grows
